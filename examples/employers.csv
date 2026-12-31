@@ -1,0 +1,2 @@
+name,domain,industry,geography,careers_url,provider,region,board_token,source_url,channel,verified_at,access
+Example Services,example.invalid,Facilities,NYC,https://example.invalid/jobs,greenhouse,global,example,https://example.invalid,synthetic,,disabled

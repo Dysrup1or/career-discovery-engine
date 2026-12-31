@@ -1,0 +1,18 @@
+{
+  "version": "draft-1",
+  "home": "Illustrative NYC service area",
+  "preferred": ["NYC accessible by transit", "remote explicitly open to NY residents"],
+  "annual_base_floor_usd": null,
+  "personal_vehicle_available": false,
+  "excluded_employers": [],
+  "industry_review": [],
+  "auto_reject_enabled": false,
+  "semantic_enabled": false,
+  "evidence": {
+    "E1": "Support customer accounts and coordinate quotes.",
+    "E2": "Manage inventory and service tickets.",
+    "E3": "Qualify leads and organize prospecting.",
+    "E4": "Coordinate vendors and operational readiness.",
+    "E5": "Summarize usage and operational performance."
+  }
+}

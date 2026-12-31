@@ -1,0 +1,27 @@
+.venv/
+.venv-*/
+__pycache__/
+*.py[cod]
+.env*
+private/
+data/
+exports/
+/Career Discovery Outputs/
+*.db*
+*.sqlite*
+*-wal
+*-shm
+*-journal
+*.xlsx
+*.xlsm
+*.csv
+*.jsonl
+*.log
+.cache/
+.pytest_cache/
+.mypy_cache/
+*.bak
+*.zip
+*.pem
+*.key
+!examples/employers.csv

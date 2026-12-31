@@ -1,0 +1,20 @@
+﻿# Build status
+
+The original local repository retains the detailed pre-audit build log. This summary and [experiment history](docs/EXPERIMENTS.md) contain publishable evidence only.
+
+- Verified prototypes: offline SQLite lifecycle, employer CSV intake, bounded NYC Open Data sample, local private-input reconciliation, and Jobicy/Lever private-sector capture. Greenhouse is a tested normalization dependency, not a live provider. Build tickets still have outstanding acceptance criteria.
+- E001/E002: frozen 328-posting comparison; 15 baseline and 20 E002 exploratory primaries. The original **badcd9d** workspace yielded 51 passing offline tests and the five expected demo states before infrastructure changes.
+- Infrastructure: portable review, JSON, ZIP, run manifest, immutable archives and staged latest replacement. The delivery module makes no provider request and does not rescreen or qualify leads. Private decisions are optional, explicit and digest-bound.
+- Publication: original history preserved locally. Prepare and audit the independent publication root; complete remote verification only after an authenticated CLI session confirms the private destination. See [publication](docs/PUBLICATION.md).
+- Next: verify live vacancy facts only in a separately authorized milestone; improve modalities, compensation labeling, geographic feasibility and duplicate assessment. Do not begin E003 as part of delivery.
+
+## Infrastructure verification
+
+- Offline development suite: 56 passed, no skips; the starter demo retained all five expected states. Delivery regressions covered portable files, redaction, decision provenance, invalid-input handling, rollback and preservation of unmanaged outputs.
+- Audit: inspected all seven pre-publication commits and the staged tree. Old history contains private paths, policy detail and diagnostic posting IDs, so it must never be pushed. No historical database or export files were tracked. The sanitized publication root excludes those historical commits, retains synthetic fixtures and records no private application history.
+- GitHub CLI was installed. Remote publication needs usable GitHub CLI authentication for the intended owner; the stored command-line credential failed API authentication. No unverified repository has been used. See [publication steps](docs/PUBLICATION.md).
+
+- Delivery acceptance: verified exact coverage of 328 archived IDs and 20 ordered shortlist IDs with unchanged rank, conflicts, pay-floor and history dispositions. Parsed the extracted ZIP independently, checked manifest hashes and all internal anchors, and confirmed absent Builder Ready output. Original database, snapshots, reconciliation context and E002 inputs retained their hashes.
+- Fixed a Windows promotion access defect found by an independent browser launch: staging now inherits export-folder ACLs instead of publishing the Windows owner-only temporary ACL.
+
+- Final access check: the Windows user account extracted the ZIP into an isolated directory and Edge rendered the standalone page with all 328 cards. The 47-file sanitized tree also passed all 56 tests and the offline demo with no private files present.

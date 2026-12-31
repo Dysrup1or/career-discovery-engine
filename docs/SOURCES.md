@@ -1,0 +1,10 @@
+# Reference links and implementation decisions
+Recheck current documentation and permitted use before live access. Public technical availability does not establish permission for every third-party use. Use synthetic fixtures when uncertain.
+
+- [Codex IDE](https://developers.openai.com/codex/ide/) and [Windows](https://developers.openai.com/codex/windows/) cover local work and isolation. Keep the existing IDE and use a project-local environment.
+- [Codex best practices](https://developers.openai.com/codex/learn/best-practices/), [repository guidance](https://developers.openai.com/codex/guides/agents-md/) and [subagents](https://developers.openai.com/codex/subagents/) inform the short instruction file, focused tickets, checkpoints and optional independent review.
+- [Evaluating AGENTS.md](https://arxiv.org/abs/2602.11988) reports mixed utility and higher costs in tested settings. This motivates keeping long details outside always-loaded instructions. The ticket sequence is a project design choice.
+- [Greenhouse Job Board](https://developers.greenhouse.io/job-board.html) • GET https://boards-api.greenhouse.io/v1/boards/{board_token}/jobs?content=true . Use posting id, not internal_job_id. Check meta.total. updated_at is not publication time. Use absolute_url.
+- [Ashby public job postings](https://developers.ashbyhq.com/docs/public-job-posting-api) • GET https://api.ashbyhq.com/posting-api/job-board/{board_name}?includeCompensation=true . Require isListed true. Use id, jobUrl, applyUrl and descriptionPlain. Preserve secondary locations and compensation distinctions.
+- [Lever Postings](https://github.com/lever/postings-api) • GET https://api.lever.co/v0/postings/{site}?mode=json&skip=0&limit=50 . Use api.eu.lever.co for EU. Advance skip until an empty or validated short page. Use id, hostedUrl and applyUrl. Include categories, lists and description text. Verify paging for the current service.
+- [Sentence Transformers semantic search](https://sbert.net/examples/sentence_transformer/applications/semantic-search/README.html) • Local query and document embeddings support a small corpus. Test before adopting a model.
