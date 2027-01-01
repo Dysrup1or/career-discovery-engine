@@ -28,3 +28,8 @@ The original local repository retains the detailed pre-audit build log. This sum
 
 - G1 complete locally: deterministic candidate-free corpus, source provenance and freshness ledger, explicit ambiguous identity, exact provider replay deduplication and unfiltered alternatives. See the [G1 contract and evidence](docs/E003-G1.md).
 - Full offline suite 82 passed, no skips; demo retained all five states. Archived corpus matched 328 keys, with bounded Jobicy coverage reported as partial. G0 pins unchanged. Next: G2, with no changes to E002 ranking, compensation interpretation or qualification.
+
+## E003 G2 candidate input boundary
+
+- G2 complete locally: independent profile, policy and history versions bound to the unchanged G1 corpus digest; explicit unknowns and conflicts; optional read-only legacy adapters. See the [G2 contract and evidence](docs/E003-G2.md).
+- Seven synthetic runs verified isolated version changes, the original 328-posting corpus digest and all 26 G0 pins. Full offline suite 90 passed, no skips; lifecycle demo passed. G3 is next after G2 review; no qualification, ranking or live collection was added.

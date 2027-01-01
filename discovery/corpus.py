@@ -284,10 +284,7 @@ def build_corpus(spec, base_dir):
             "vacancy_duplicate_candidates": vacancy_duplicate_candidates, "postings": rows}
 
 
-def export_corpus(spec_path: Path, output: Path):
-    spec, _ = _read(spec_path, MAX_SPEC_BYTES)
-    corpus = build_corpus(spec, spec_path.parent)
-    data = _encoded(corpus)
+def write_frozen_bytes(output: Path, data: bytes):
     output.parent.mkdir(parents=True, exist_ok=True)
     # Publish only a complete file; the target is never replaced, including on concurrent runs.
     staged = None
@@ -299,4 +296,11 @@ def export_corpus(spec_path: Path, output: Path):
     finally:
         if staged is not None:
             staged.unlink()
+
+
+def export_corpus(spec_path: Path, output: Path):
+    spec, _ = _read(spec_path, MAX_SPEC_BYTES)
+    corpus = build_corpus(spec, spec_path.parent)
+    data = _encoded(corpus)
+    write_frozen_bytes(output, data)
     return {"corpus_sha256": _sha(data), "postings": len(corpus["postings"]), "coverage_state": corpus["coverage_state"]}

@@ -31,30 +31,39 @@ def _strings(element):
     return "".join(node.text or "" for node in element.iterfind(".//{*}t"))
 
 
-def _sheet(archive, member, strings):
+def _sheet(archive, member, strings, *, required_columns=None):
     rows = {}
     for row in _xml(archive, member).findall(".//{*}row"):
+        number = row.get("r")
+        if required_columns is not None and (not re.fullmatch(r"[1-9][0-9]*", number or "") or number in rows):
+            raise ValueError("invalid or duplicate Tracker row")
         values = {}
         for cell in row.findall("{*}c"):
             if cell.find("{*}f") is not None or cell.get("t") == "e":
                 continue
             column = re.sub(r"[0-9]+$", "", cell.get("r", ""))
+            if required_columns is not None and (not re.fullmatch(r"[A-Z]+", column) or column in values):
+                raise ValueError("invalid or duplicate Tracker cell")
             value = cell.findtext("{*}v", "")
             if cell.get("t") == "s":
                 value = strings[int(value)]
             elif cell.get("t") == "inlineStr":
                 value = _strings(cell)
             values[column] = value.strip()
-        rows[row.get("r")] = values
+        rows[number] = values
     header = rows.pop("1", {})
+    if required_columns is not None and not required_columns <= set(header.values()):
+        raise ValueError("missing required Tracker columns")
     if len(set(header.values())) != len(header):
         raise ValueError("duplicate Tracker column headers")
     return {number: {label: row.get(col, "") for col, label in header.items()}
             for number, row in rows.items()}
 
 
-def _load_sheets(content):
+def _load_sheets(content, *, required_columns=None):
     with zipfile.ZipFile(io.BytesIO(content)) as archive:
+        if required_columns is not None and len(set(archive.namelist())) != len(archive.namelist()):
+            raise ValueError("duplicate Tracker archive member")
         book = _xml(archive, "xl/workbook.xml")
         relations = {node.get("Id"): node.get("Target", "") for node in
                      _xml(archive, "xl/_rels/workbook.xml.rels")
@@ -68,12 +77,15 @@ def _load_sheets(content):
             path = PurePosixPath(target.lstrip("/") if target.startswith("/") else "xl/" + target)
             if not re.fullmatch(r"xl/worksheets/sheet[0-9]+\.xml", str(path)):
                 raise ValueError("unexpected Tracker sheet path")
+            if required_columns is not None and (node.get("name") in entries or str(path) in entries.values()):
+                raise ValueError("duplicate Tracker sheet")
             entries[node.get("name")] = str(path)
         if set(entries) != set(SHEETS):
             raise ValueError("missing required Tracker sheet")
         strings = [_strings(item) for item in _xml(archive, "xl/sharedStrings.xml")] if (
             "xl/sharedStrings.xml" in archive.namelist()) else []
-        return {name: _sheet(archive, member, strings) for name, member in entries.items()}
+        return {name: _sheet(archive, member, strings, required_columns=required_columns[name] if required_columns else None)
+                for name, member in entries.items()}
 
 
 def _key(value):

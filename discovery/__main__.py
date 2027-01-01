@@ -17,6 +17,14 @@ def main(argv=None):
     discover.add_argument('--spec', type=Path, required=True)
     discover.add_argument('--out', type=Path, required=True)
     discover.add_argument('--offline', action='store_true', help='explicitly select the only supported network mode')
+    profile = commands.add_parser('profile', help='freeze local profile, policy and history against a G1 corpus')
+    profile.add_argument('--corpus', type=Path, required=True)
+    profile.add_argument('--input', type=Path, required=True)
+    profile.add_argument('--input-format', choices=('json', 'legacy-md'), default='json')
+    profile.add_argument('--policy', type=Path, required=True)
+    profile.add_argument('--history', type=Path)
+    profile.add_argument('--history-format', choices=('json', 'legacy-xlsx'), default='json')
+    profile.add_argument('--out', type=Path, required=True)
     intake = commands.add_parser('import-employers')
     intake.add_argument('path', type=Path)
     sample = commands.add_parser('nyc-sample', help='retrieve and export a bounded external NYC sample')
@@ -51,6 +59,24 @@ def main(argv=None):
         except OSError as exc:
             print(f'discovery I/O error: {exc}', file=sys.stderr)
             return 1
+        return 0
+
+    if args.command == 'profile':
+        from discovery.candidate import InvalidInput, export_snapshot
+
+        try:
+            summary = export_snapshot(args.corpus, args.input, args.policy, args.history, args.out,
+                                      input_format=args.input_format, history_format=args.history_format)
+        except InvalidInput as exc:
+            print(f'invalid candidate input: {exc}', file=sys.stderr)
+            return 2
+        except (ValueError, RecursionError):
+            print('invalid candidate input encoding or structure', file=sys.stderr)
+            return 2
+        except OSError:
+            print('candidate I/O error: check input access and choose a fresh private output path', file=sys.stderr)
+            return 1
+        print(json.dumps(summary, sort_keys=True))
         return 0
 
     from discovery import nyc, private_inputs, screening, sector
