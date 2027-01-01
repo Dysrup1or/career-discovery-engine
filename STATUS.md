@@ -48,3 +48,8 @@ The original local repository retains the detailed pre-audit build log. This sum
 
 - G5 engineering checkpoint complete: active compensation is descriptive only, with independently supplied professional evidence and grounded reviewed relationships. See the [G5 implementation and reconciliation](docs/E003-G5.md).
 - Reproduced G4 exactly. Held 328 vacancies and each candidate snapshot constant; the private workload remained 327 and no confirmations were manufactured. 114 tests passed and the demo passed. Revise and retest with primary evidence and independent blinded judgments before relying on ranking or expanding collection.
+
+## E003-G6-01 bounded live experiment
+
+- G5 readiness passed. Live public GETs across existing Lever, Jobicy and NYC connectors yielded 428 unique keys and 85 source-scoped employer IDs. See the [G6 report](docs/E003-G6.md). Frozen history unchanged.
+- Ready with limitations for independent review only: 427 conditional, one exact historical submission suppressed, none independently qualified. Current primary candidate evidence and complete application reconciliation remain unavailable. Full offline suite: 116 passed, no skips. No remote configuration or publication.
