@@ -4,13 +4,17 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from discovery.assessment import assess_corpus
+from functools import partial
+from discovery.assessment import assess_corpus as _assess_corpus
 from discovery.candidate import build_snapshot
 from discovery.evidence_audit import EvidenceAuditError, audit_run
 from tests.test_assessment import candidate, corpus_bytes, fact, posting
 from tests.test_candidate import submission
 from verify_contract import check, digest
 from tests.test_verify_contract import fixture
+
+# Historical G3/G4 compensation regressions stay pinned to their explicit mode.
+assess_corpus = partial(_assess_corpus, historical_compensation=True)
 
 
 class EvidenceAuditTest(unittest.TestCase):

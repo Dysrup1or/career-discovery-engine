@@ -7,9 +7,10 @@ from discovery.assessment_rules import (assess_geography, assess_operational, as
                                         assess_requirements, evidence_facts)
 from discovery.candidate import CORPUS_LIMIT, _decode, _read_bytes, _require, build_snapshot
 from discovery.corpus import _encoded, _sha, write_frozen_bytes
-from discovery.vacancy_evidence import blocks, cite, compensation, normalized, operational, requirements
+from discovery.professional_match import bind_relationships, professional_match
+from discovery.vacancy_evidence import blocks, cite, compensation, normalized, operational, professional_blocks_only, requirements
 
-ASSESSMENT_VERSION = "offline-rules-v2"
+ASSESSMENT_VERSION = "offline-rules-v3"
 BUNDLE_LIMIT = 64 * 1024 * 1024
 
 
@@ -74,7 +75,7 @@ def _posting_trace(posting):
             "blocking_questions": ["Verify current vacancy status independently.", "Verify the application route independently."]}
 
 
-def _evaluate(posting, constraints, candidate_facts, history):
+def _evaluate(posting, constraints, candidate_facts, history, *, historical_compensation):
     trace = _posting_trace(posting)
     fields = posting.get("source_fields")
     if not isinstance(fields, dict):
@@ -85,9 +86,10 @@ def _evaluate(posting, constraints, candidate_facts, history):
                         "reasons": ["vacancy_source_fields_missing"],
                         "blocking_questions": trace["blocking_questions"] + ["Recover the archived source fields."]}
 
-    reqs = assess_requirements(requirements(source_blocks), candidate_facts)
+    professional_blocks = source_blocks if historical_compensation else list(professional_blocks_only(source_blocks))
+    reqs = assess_requirements(requirements(professional_blocks), candidate_facts)
     components = compensation(source_blocks, fields)
-    ops, hints = operational(source_blocks, fields)
+    ops, hints = operational(professional_blocks, fields)
     mandatory = [req for req in reqs if req["modality"] == "mandatory"]
     unresolved = [req for req in reqs if req["modality"] == "unresolved" or
                   req["modality"] == "mandatory" and req["verdict"] == "unknown"]
@@ -99,12 +101,15 @@ def _evaluate(posting, constraints, candidate_facts, history):
     checks = {
         "mandatory": _check(mandatory_status, mandatory_evidence),
         "geography": assess_geography(ops, hints, constraints),
-        "compensation": assess_pay(components, constraints["compensation"]),
+
         "history": history,
         "employer_exclusions": _check("unmet" if excluded else "not_applicable",
                                       [cite("employer_id", posting["employer_id"])], policy=employer_policy),
         **assess_operational(ops, constraints),
     }
+    if historical_compensation:
+        checks["compensation"] = assess_pay(components, constraints["compensation"])
+
     def applied(check):
         rule = check.get("policy")
         return not isinstance(rule, dict) or rule.get("mode") != "preference"
@@ -136,13 +141,14 @@ def _evaluate(posting, constraints, candidate_facts, history):
                     "unresolved_check_count": len(unknown)}
 
 
-def _alternatives(rows, mode, eligible_employers):
+def _alternatives(rows, mode, eligible_employers, *, rank_professionally):
     groups = defaultdict(list)
     for row in rows:
         groups[row["employer_id"]].append(row)
     retained = sorted(
         (row for row in rows if row["decision"] == "conditional"),
         key=lambda row: (row["screening_state"] != "cleared", row["unresolved_check_count"],
+                         -row["professional_match"]["score"] if rank_professionally else 0,
                          -sum(req["modality"] == "preferred" and req["verdict"] == "met"
                               for req in row["requirements"]),
                          len(row["preference_gaps"]), row["posting_id"]),
@@ -160,7 +166,7 @@ def _alternatives(rows, mode, eligible_employers):
     return {employer: [row["posting_id"] for row in alternatives] for employer, alternatives in groups.items()}
 
 
-def assess_corpus(corpus_bytes, bundle):
+def assess_corpus(corpus_bytes, bundle, *, relationships=None, rank_professionally=True, historical_compensation=False):
     corpus, frozen = _validated(corpus_bytes, bundle)
     policy = frozen["policy"]["constraints"]
     profile, history = frozen["profile"], frozen["history"]
@@ -188,31 +194,45 @@ def assess_corpus(corpus_bytes, bundle):
             flags.append("unlinked_history_label_requires_review")
         decision = _history(posting, history, events, controls, posting_flags[posting["posting_id"]],
                             flags)
-        decisions.append(_evaluate(posting, policy, facts, decision))
+        decisions.append(_evaluate(posting, policy, facts, decision, historical_compensation=historical_compensation))
+    links = bind_relationships(relationships, frozen, decisions)
+    if not historical_compensation:
+        for row in decisions:
+            row["professional_match"] = professional_match(row, links)
     dedup = policy["employer_deduplication"]
     alternatives = _alternatives(decisions, dedup["value"], {
         posting["employer_id"] for posting in corpus["postings"]
         if posting.get("employer_identity", {}).get("basis") not in (None, "unresolved")
-    })
+    }, rank_professionally=rank_professionally and not historical_compensation)
     versions = frozen["versions"]
     listing_counts = Counter(row["decision"] for row in decisions)
     screening_counts = Counter(row["screening_state"] for row in decisions)
-    return {"schema_version": "e003-assessment-v1", "assessment_version": ASSESSMENT_VERSION,
+    result = {"schema_version": "e003-assessment-v1", "assessment_version": "offline-rules-v2" if historical_compensation else ASSESSMENT_VERSION,
             "mode": "offline_screening", "profile_id": profile["profile_id"],
             "profile_version": versions["profile"], "policy_version": versions["policy"],
             "history_version": versions["history"], "corpus_sha256": frozen["corpus_sha256"],
             "confirmed_evidence_ids": sorted(row["evidence_id"] for row in profile["evidence"] if row["status"] == "confirmed"),
             "decision_counts": dict(listing_counts), "screening_counts": dict(screening_counts),
             "employer_deduplication": dedup, "employer_alternatives": alternatives, "decisions": decisions}
+    if not historical_compensation:
+        result["matching_configuration"] = {"compensation": "descriptive_only", "professional_order": rank_professionally,
+                                            "reviewed_relationships_sha256": _sha(_encoded(relationships)) if relationships is not None else None}
+    return result
 
 
-def export_assessment(corpus_path, profile_path, output):
+def export_assessment(corpus_path, profile_path, output, *, relationships_path=None):
     private = Path.cwd() / "private"
     target = output.resolve()
     _require(target.is_relative_to(private) and target != private, "output location (use private/)")
     corpus = _read_bytes(corpus_path, CORPUS_LIMIT, "corpus")
     bundle = _read_bytes(profile_path, BUNDLE_LIMIT, "candidate snapshot")
-    assessment = assess_corpus(corpus, _decode(bundle, "candidate snapshot"))
+    relationships = (_read_bytes(relationships_path, BUNDLE_LIMIT, "reviewed relationships")
+                     if relationships_path is not None else None)
+    assessment = assess_corpus(corpus, _decode(bundle, "candidate snapshot"),
+                               relationships=_decode(relationships, "reviewed relationships") if relationships is not None else None)
+    if relationships_path is not None:
+        _require(relationships == _read_bytes(relationships_path, BUNDLE_LIMIT, "reviewed relationships"),
+                 "reviewed relationships changed during assessment")
     _require(corpus == _read_bytes(corpus_path, CORPUS_LIMIT, "corpus")
              and bundle == _read_bytes(profile_path, BUNDLE_LIMIT, "candidate snapshot"), "input changed during assessment")
     write_frozen_bytes(target, _encoded(assessment))

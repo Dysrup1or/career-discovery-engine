@@ -7,12 +7,16 @@ import sys
 import tempfile
 import unittest
 
-from discovery.assessment import assess_corpus
+from functools import partial
+from discovery.assessment import assess_corpus as _assess_corpus
 from discovery.candidate import InvalidInput, build_snapshot
 from discovery.corpus import build_corpus
 from tests.test_candidate import control, encoded, inputs, source, submission
 from tests.test_corpus import jobicy, jobicy_feed
 from verify_contract import check
+
+# Historical G3/G4 compensation regressions stay pinned to their explicit mode.
+assess_corpus = partial(_assess_corpus, historical_compensation=True)
 
 ROOT = Path(__file__).resolve().parents[1]
 

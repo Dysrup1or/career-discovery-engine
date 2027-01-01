@@ -29,6 +29,7 @@ def main(argv=None):
     qualify.add_argument('--corpus', type=Path, required=True)
     qualify.add_argument('--profile', type=Path, required=True, help='G2 candidate inputs snapshot')
     qualify.add_argument('--out', type=Path, required=True)
+    qualify.add_argument('--relationships', type=Path, help='optional locally reviewed evidence relationships')
     qualify.add_argument('--offline', action='store_true', help='explicitly select the only supported mode')
     intake = commands.add_parser('import-employers')
     intake.add_argument('path', type=Path)
@@ -89,7 +90,7 @@ def main(argv=None):
         from discovery.candidate import InvalidInput
 
         try:
-            summary = export_assessment(args.corpus, args.profile, args.out)
+            summary = export_assessment(args.corpus, args.profile, args.out, relationships_path=args.relationships)
         except InvalidInput as exc:
             print(f'invalid assessment input: {exc}', file=sys.stderr)
             return 2

@@ -306,3 +306,24 @@ def operational(source_blocks, fields):
                 result.setdefault("unparsed", []).append({"value": text, "evidence": cite(field, text)})
     hints = [cite(key, fields[key]) for key in ("jobGeo", "country", "categories", "workplaceType") if fields.get(key)]
     return result, hints
+
+
+def professional_blocks_only(source_blocks):
+    """Remove identifiable pay clauses, not professional requirements about compensation work."""
+    pay_subject = re.compile(
+        r"^(?:the\s+)?(?:(?:guaranteed|annual|hourly|starting|expected|regional|US|minimum|proposed)\s+)*"
+        r"(?:base (?:salary|pay|compensation)|salary|compensation|pay range|commission(?:[- ]based compensation)?|"
+        r"on[- ]target earnings|ote|total cash|bonus pay|equity grant|hourly rate|wages?)\b", re.I)
+    pay_predicate = re.compile(
+        r"^(?:[:=]|(?:range\b|includes?\b|is\b|of\b|up to\b|will\b|varies\b|depends\b|negotiable\b|undisclosed\b|only\b))",
+        re.I)
+    for field, section, line in source_blocks:
+        for part in re.split(r"(?<=[.!?])\s+(?=[A-Za-z])|;\s*|\s+(?:[|·]\s+)", line):
+            text = part.strip()
+            intro = pay_subject.match(text)
+            tail = text[intro.end():].strip() if intro else ""
+            if (not text or BASE_HEADING.fullmatch(text) or NAKED_RANGE.fullmatch(text.strip(" ."))
+                    or intro and (not tail or re.match(r"^(?:[$€£]|[A-Z]{3}\s*\d|\d)", tail) or pay_predicate.search(tail))):
+                continue
+            # A pay heading can precede professional clauses in flattened provider text.
+            yield field, "" if section == "pay" else section, text

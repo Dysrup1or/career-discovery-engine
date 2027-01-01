@@ -95,7 +95,7 @@ def _sector_geography(record):
     return bool(local or (record.get("workplace") == "remote" and nationwide))
 
 
-def assess(record, policy):
+def assess(record, policy, *, compensation_neutral=True):
     reasons = []
 
     def add(code, field, span=None, *, level="review"):
@@ -103,6 +103,12 @@ def assess(record, policy):
 
     description = record.get("description") or ""
     requirements = record.get("requirements") or ""
+    original_description = description
+    if compensation_neutral:
+        from discovery.vacancy_evidence import professional_blocks_only
+
+        description = " ".join(part for _, _, part in professional_blocks_only([("description", "", description)]))
+        requirements = " ".join(part for _, _, part in professional_blocks_only([("requirements", "", requirements)]))
     location = record.get("location") or ""
     if _contains_exact(record["agency"], policy["excluded_employers"]):
         add("employer_excluded", "agency", record["agency"], level="conflict")
@@ -185,42 +191,43 @@ def assess(record, policy):
             elif re.search(r"\b(?:driving|drive|travel)\b", span, re.I) and required and not (negated or preferred):
                 add("travel_or_driving_review", field, span)
 
-    pays = list(PAY.finditer(description))
-    floor = policy["annual_base_floor_usd"]
     raw = {key: record.get(key) for key in ("salary_from", "salary_to", "salary_frequency")}
-    stated = " / ".join(str(value) for value in raw.values() if value)
-    if len(pays) == 1 and not mixed_location and not MIXED_PAY.search(description):
-        match = pays[0]
-        low, high = (int(value.replace(",", "")) for value in match.groups())
-        if not 0 < low <= high:
-            add("pay_not_comparable", "description", match.group())
-        elif floor is not None and high < floor:
-            add("pay_below_floor", "description", match.group(), level="conflict")
-        elif floor is not None and low < floor:
-            add("pay_overlaps_floor", "description", match.group())
+    if not compensation_neutral:
+        pays = list(PAY.finditer(description))
+        floor = policy["annual_base_floor_usd"]
+        stated = " / ".join(str(value) for value in raw.values() if value)
+        if len(pays) == 1 and not mixed_location and not MIXED_PAY.search(description):
+            match = pays[0]
+            low, high = (int(value.replace(",", "")) for value in match.groups())
+            if not 0 < low <= high:
+                add("pay_not_comparable", "description", match.group())
+            elif floor is not None and high < floor:
+                add("pay_below_floor", "description", match.group(), level="conflict")
+            elif floor is not None and low < floor:
+                add("pay_overlaps_floor", "description", match.group())
+            else:
+                add("pay_floor_unset" if floor is None else "pay_range_meets_floor", "description", match.group(), level="evidence")
         else:
-            add("pay_floor_unset" if floor is None else "pay_range_meets_floor", "description", match.group(), level="evidence")
-    else:
-        add("pay_not_comparable" if stated or pays else "pay_unknown", "salary_fields", stated)
-        currency = record.get("salary_currency")
-        annual_usd = currency == "USD" or (not currency and record.get("source") == "nyc_open_data")
-        if floor is not None and raw["salary_frequency"] == "Annual" and annual_usd and not mixed_location:
-            try:
-                low, high = (Decimal(raw[key] or "") for key in ("salary_from", "salary_to"))
-                if low.is_finite() and high.is_finite() and 0 < low <= high:
-                    code = ("proposed_annual_below_floor" if high < floor else
-                            "proposed_annual_overlaps_floor" if low < floor else
-                            "proposed_annual_at_or_above_floor")
-                    clearly_below = (record.get("source") in ("jobicy", "lever") and
-                                     record.get("salary_currency") == "USD" and high < floor)
-                    add("advertised_annual_below_floor" if clearly_below else code, "salary_fields", stated,
-                        level="conflict" if clearly_below else "review")
-            except InvalidOperation:
-                pass
+            add("pay_not_comparable" if stated or pays else "pay_unknown", "salary_fields", stated)
+            currency = record.get("salary_currency")
+            annual_usd = currency == "USD" or (not currency and record.get("source") == "nyc_open_data")
+            if floor is not None and raw["salary_frequency"] == "Annual" and annual_usd and not mixed_location:
+                try:
+                    low, high = (Decimal(raw[key] or "") for key in ("salary_from", "salary_to"))
+                    if low.is_finite() and high.is_finite() and 0 < low <= high:
+                        code = ("proposed_annual_below_floor" if high < floor else
+                                "proposed_annual_overlaps_floor" if low < floor else
+                                "proposed_annual_at_or_above_floor")
+                        clearly_below = (record.get("source") in ("jobicy", "lever") and
+                                         record.get("salary_currency") == "USD" and high < floor)
+                        add("advertised_annual_below_floor" if clearly_below else code, "salary_fields", stated,
+                            level="conflict" if clearly_below else "review")
+                except InvalidOperation:
+                    pass
     reasons = list({(r["code"], r["field"], r["span"]): r for r in reasons}.values())
     levels = {reason["level"] for reason in reasons}
     outcome = "conflict" if "conflict" in levels else "review" if "review" in levels else "explorable"
-    ranking = rank(record, policy["evidence"])
+    ranking = rank(record | {"description": description}, policy["evidence"])
     codes = {reason["code"] for reason in reasons}
     penalties = {"specialist_experience_review": 8, "student_eligibility_review": 6,
                  "proposed_annual_below_floor": 4}
@@ -231,7 +238,13 @@ def assess(record, policy):
     if record.get("source") == "nyc_open_data" and re.fullmatch(r"[0-9]{1,24}", job_id):
         source_record_url = "https://data.cityofnewyork.us/resource/kpav-sd4t.json?" + urlencode(
             {"job_id": job_id, "posting_type": "External", "$limit": 1})
+    reported_compensation = {}
+    if compensation_neutral:
+        from discovery.vacancy_evidence import compensation
+
+        reported_compensation["compensation"] = compensation([("description", "", original_description)], {})
     return {
+        **reported_compensation,
         **{key: record.get(key) for key in ("job_id", "source", "source_url", "agency", "title",
                                            "location", "employment_type", "career_level", "first_seen", "last_seen")},
         "outcome": outcome, "reasons": reasons, "salary_reported": raw,
@@ -249,9 +262,7 @@ def export_screen(database, output, policy, *, context=None, sector=False):
         raise ValueError("screen output already exists; choose a new directory")
     uri = database.resolve().as_uri() + "?mode=ro"
     if context is not None:
-        floor = policy["annual_base_floor_usd"]
         policy = policy | {"evidence": context["bank"]["evidence"],
-                           "annual_base_floor_usd": 65000 if floor is None else floor,
                            "version": policy["version"] + "+career-bank-1"}
     with closing(sqlite3.connect(uri, uri=True)) as db:
         if sector:
@@ -308,7 +319,7 @@ def export_screen(database, output, policy, *, context=None, sector=False):
                                              {reason["code"] for reason in row["reasons"]})),
                "policy_version": policy["version"],
                "reconciliation": "checked_against_local_tracker_exact_keys" if context is not None else "unreconciled",
-               "annual_base_floor_usd": policy["annual_base_floor_usd"],
+               "annual_base_floor_usd": None,
                "suppressed_from_primary": suppressed_primary,
                "tracker_counts": dict(Counter(row.get("tracker_match", {}).get("status", "not_checked") for row in records)),
                "ranking_mode": "lexical_only"}

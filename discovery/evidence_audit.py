@@ -171,6 +171,39 @@ def _requirements(row, profile):
     _require(set(row["confirmed_evidence_refs"]) == all_refs, "assessment reference rollup mismatch")
 
 
+def _professional_match(row, profile):
+    match = row.get("professional_match")
+    if match is None:
+        return
+    groups = _index(row["requirements"], "requirement_id")
+    evidence = _index(profile["evidence"], "evidence_id")
+    score = 0
+    for entry in _index(match["matches"], "requirement_id").values():
+        group = groups[entry["requirement_id"]]
+        relation = entry["relation"]
+        if relation == "direct":
+            refs = {ref for path in group["paths"] if path["verdict"] == "met" for ref in path["confirmed_evidence_refs"]}
+            _require(group["verdict"] == "met" and bool(refs) and set(entry["evidence_ids"]) == refs,
+                     "unsupported direct professional match")
+            score += 3
+            continue
+        kinds, refs = set(), set()
+        for link in entry["reviewed_links"]:
+            source = evidence[link["evidence_id"]]
+            _require(link["posting_id"] == row["posting_id"] and link["requirement_id"] == group["requirement_id"]
+                     and link["vacancy_excerpt"] in {citation["excerpt"] for citation in group["evidence"]}
+                     and bool(link["candidate_excerpt"]) and link["candidate_excerpt"] in (source["claim"] or "")
+                     and _fact_usable(source, profile, evidence.values())
+                     and link["relation"] in ("transferable", "adjacent") and bool(link["rationale"].strip()),
+                     "unsupported reviewed professional relationship")
+            refs.add(link["evidence_id"])
+            kinds.add(link["relation"])
+        _require(bool(refs) and group["verdict"] != "unmet" and refs == set(entry["evidence_ids"])
+                 and relation == ("transferable" if "transferable" in kinds else "adjacent"),
+                 "reviewed professional score is not grounded")
+        score += 2 if relation == "transferable" else 1
+    _require(match["score"] == score, "professional score rollup mismatch")
+
 def _pay_label(text):
     text = _key(text)
     direct = re.match(r"(?:annual |yearly )?(?:on[- ]target earnings|ote)\b", text)
@@ -199,9 +232,7 @@ def _money_excerpts(text):
 
 def _pay(row):
     check = row["checks"].get("compensation")
-    if check is None:
-        return
-    rule = check["policy"]
+    rule = check["policy"] if check is not None else {"value": None}
     supported = set()
     ambiguous = False
     for component in row["compensation"]:
@@ -241,7 +272,7 @@ def _pay(row):
         elif (component["status"] == "unresolved" and component["basis"] in (target["basis"], "unknown")
               and component.get("monetary")):
             ambiguous = True
-    if check["verdict"] in {"met", "unmet", "negotiation_needed"}:
+    if check is not None and check["verdict"] in {"met", "unmet", "negotiation_needed"}:
         _require(len(supported) == 1 and not ambiguous, "pay verdict lacks a uniquely supported applicable range")
         (low, high), = supported
         floor = rule["value"]["floor"]
@@ -345,6 +376,7 @@ def _audit(corpus_bytes, bundle, run, pinned_corpus_sha256):
             primaries.add(employer_id)
         _validate_sources(row, posting)
         _requirements(row, profile)
+        _professional_match(row, profile)
         _pay(row)
         _history(row, bundle["history"])
         _policies(row, bundle["policy"]["constraints"])

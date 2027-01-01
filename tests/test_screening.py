@@ -5,7 +5,12 @@ import unittest
 from contextlib import closing
 from pathlib import Path
 
-from discovery.screening import assess, export_screen, load_policy
+from discovery.screening import assess as _assess, export_screen, load_policy
+
+from functools import partial
+
+# Exercise explicitly historical compensation semantics.
+assess = partial(_assess, compensation_neutral=False)
 
 
 class ScreeningTest(unittest.TestCase):

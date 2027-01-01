@@ -5,7 +5,12 @@ from pathlib import Path
 from datetime import datetime, timezone
 
 from discovery.sector import live, normalize_jobicy, normalize_lever, save_snapshot, reserve_jobicy, SourceUnavailable
-from discovery.screening import assess, load_policy, _sector_geography
+from discovery.screening import assess as _assess, load_policy, _sector_geography
+
+from functools import partial
+
+# Exercise explicitly historical compensation semantics.
+assess = partial(_assess, compensation_neutral=False)
 
 
 class SectorTest(unittest.TestCase):

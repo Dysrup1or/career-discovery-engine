@@ -4,8 +4,13 @@ from zipfile import ZipFile
 
 from discovery.private_inputs import _sheet, reconcile_role
 from discovery.nyc import normalize
-from discovery.screening import assess, load_policy
+from discovery.screening import assess as _assess, load_policy
 from pathlib import Path
+
+from functools import partial
+
+# Exercise explicitly historical compensation semantics.
+assess = partial(_assess, compensation_neutral=False)
 
 
 class PrivateInputsTest(unittest.TestCase):
