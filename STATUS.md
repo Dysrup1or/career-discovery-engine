@@ -33,3 +33,8 @@ The original local repository retains the detailed pre-audit build log. This sum
 
 - G2 complete locally: independent profile, policy and history versions bound to the unchanged G1 corpus digest; explicit unknowns and conflicts; optional read-only legacy adapters. See the [G2 contract and evidence](docs/E003-G2.md).
 - Seven synthetic runs verified isolated version changes, the original 328-posting corpus digest and all 26 G0 pins. Full offline suite 90 passed, no skips; lifecycle demo passed. G3 is next after G2 review; no qualification, ranking or live collection was added.
+
+## E003 G3 offline screening
+
+- G3 complete locally: verified corpus/input versions, source-cited requirements and policy checks, explicit unknowns, scoped history and retained employer alternatives. See the [G3 contract and evidence](docs/E003-G3.md).
+- Full offline suite 104 passed, no skips; the demo and standalone verifier over three serialized synthetic runs passed. Historical neutral pass retained 328 unresolved records and preserved all 26 G0 pins. No live or independently qualified result. G4 is next after G3 review.

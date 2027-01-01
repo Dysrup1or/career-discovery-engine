@@ -25,6 +25,11 @@ def main(argv=None):
     profile.add_argument('--history', type=Path)
     profile.add_argument('--history-format', choices=('json', 'legacy-xlsx'), default='json')
     profile.add_argument('--out', type=Path, required=True)
+    qualify = commands.add_parser('qualify', help='screen frozen inputs offline; never release a qualified vacancy')
+    qualify.add_argument('--corpus', type=Path, required=True)
+    qualify.add_argument('--profile', type=Path, required=True, help='G2 candidate inputs snapshot')
+    qualify.add_argument('--out', type=Path, required=True)
+    qualify.add_argument('--offline', action='store_true', help='explicitly select the only supported mode')
     intake = commands.add_parser('import-employers')
     intake.add_argument('path', type=Path)
     sample = commands.add_parser('nyc-sample', help='retrieve and export a bounded external NYC sample')
@@ -75,6 +80,24 @@ def main(argv=None):
             return 2
         except OSError:
             print('candidate I/O error: check input access and choose a fresh private output path', file=sys.stderr)
+            return 1
+        print(json.dumps(summary, sort_keys=True))
+        return 0
+
+    if args.command == 'qualify':
+        from discovery.assessment import export_assessment
+        from discovery.candidate import InvalidInput
+
+        try:
+            summary = export_assessment(args.corpus, args.profile, args.out)
+        except InvalidInput as exc:
+            print(f'invalid assessment input: {exc}', file=sys.stderr)
+            return 2
+        except (ValueError, RecursionError):
+            print('invalid assessment input encoding or structure', file=sys.stderr)
+            return 2
+        except OSError:
+            print('assessment I/O error: check input access and choose a fresh private output path', file=sys.stderr)
             return 1
         print(json.dumps(summary, sort_keys=True))
         return 0
