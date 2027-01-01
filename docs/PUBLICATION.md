@@ -1,6 +1,6 @@
-﻿# Private GitHub publication
+# GitHub publication
 
-Target: `Dysrup1or/career-discovery-engine`, **private**. Zero operational files belong on GitHub. Do not infer privacy from the URL or from authenticated access.
+Target: `Dysrup1or/career-discovery-engine`. The initial migration below targeted a private repository. The existing repository is now public; only explicitly authorized, audited source code, synthetic tests, and sanitized documentation or aggregate evidence belong there. Never infer visibility from a URL or authenticated access.
 
 ## Initial migration
 
@@ -25,4 +25,6 @@ It verifies the authenticated account, creates an empty private repository only 
 
 ## Continuing development
 
-Use a clean clone of the verified private remote for new GitHub development. Keep the original history and private data on the local machine; restore intended operational inputs separately if needed. In the clean clone use the regular branch/PR policy. In the preserved checkout, do **not** push local `main`; take new audited source changes into the clean clone as a reviewed patch or deliberately recreate them there. Verify test results in the publication tree, compare tracked paths and inspect every commit that would become reachable. Before each push confirm the intended owner, private visibility and current remote tip; after pushing compare the server's ref or PR merge result. A protected branch should be updated via its approved feature branch and PR workflow.
+Use a clean clone of the audited lineage. Keep the preserved pre-audit checkout local and never push any reference that can reach that history. Do not rerun the initial private publisher on the public repository.
+
+Before any explicitly authorized public update, verify canonical ownership, visibility, branch rules and remote tip. Review the intended tree and every newly reachable commit. Exclude raw vacancy captures, databases, private profiles, policies, Tracker data, qualification packages, sample keys, and credentials. Run the offline suite and demo. Use a normal fast-forward update or a feature branch and pull request if required; never force-push. Confirm the intended SHA from GitHub after publication.
