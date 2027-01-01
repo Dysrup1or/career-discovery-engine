@@ -43,3 +43,8 @@ The original local repository retains the detailed pre-audit build log. This sum
 
 - G4 complete locally. Traced all 19 historical pay discrepancies; 18 had labeled numeric base recovered and 2 supported the neutral historical comparison. Private inputs remain read-only and neither replay produced clearance or qualification. See the [G4 report](docs/E003-G4.md).
 - 109 offline tests passed, no skips; lifecycle demo and independent audit of both serialized 328-row results passed. Original G3 control and all 26 G0 pins preserved. Stopped before G5; independent labels and primary evidence are still needed.
+
+## E003 G5 professional replay
+
+- G5 engineering checkpoint complete: active compensation is descriptive only, with independently supplied professional evidence and grounded reviewed relationships. See the [G5 implementation and reconciliation](docs/E003-G5.md).
+- Reproduced G4 exactly. Held 328 vacancies and each candidate snapshot constant; the private workload remained 327 and no confirmations were manufactured. 114 tests passed and the demo passed. Revise and retest with primary evidence and independent blinded judgments before relying on ranking or expanding collection.
