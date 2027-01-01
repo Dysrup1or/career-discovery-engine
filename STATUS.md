@@ -23,3 +23,8 @@ The original local repository retains the detailed pre-audit build log. This sum
 
 - G0 complete on the local feature branch: 56 original tests, 9 structural verifier tests, and offline lifecycle demo passed. Frozen E002 remains exploratory and unchanged; see the [G0 audit](docs/E003-G0.md) for verified defects and open hypotheses.
 - GitHub reported public visibility at G0; no publishing. G1 is next, after review of G0. No new live or experimental qualification results.
+
+## E003 G1 discovery boundary
+
+- G1 complete locally: deterministic candidate-free corpus, source provenance and freshness ledger, explicit ambiguous identity, exact provider replay deduplication and unfiltered alternatives. See the [G1 contract and evidence](docs/E003-G1.md).
+- Full offline suite 82 passed, no skips; demo retained all five states. Archived corpus matched 328 keys, with bounded Jobicy coverage reported as partial. G0 pins unchanged. Next: G2, with no changes to E002 ranking, compensation interpretation or qualification.

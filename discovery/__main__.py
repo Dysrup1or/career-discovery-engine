@@ -6,8 +6,6 @@ import sys
 from pathlib import Path
 from time import perf_counter
 
-from discovery.registry import import_employers, open_registry, read_employers
-from discovery import nyc, private_inputs, screening, sector
 
 
 def main(argv=None):
@@ -15,6 +13,10 @@ def main(argv=None):
     parser.add_argument('--db', type=Path)
     commands = parser.add_subparsers(dest='command', required=True)
     commands.add_parser('init')
+    discover = commands.add_parser('discover', help='freeze an offline, candidate-independent vacancy corpus')
+    discover.add_argument('--spec', type=Path, required=True)
+    discover.add_argument('--out', type=Path, required=True)
+    discover.add_argument('--offline', action='store_true', help='explicitly select the only supported network mode')
     intake = commands.add_parser('import-employers')
     intake.add_argument('path', type=Path)
     sample = commands.add_parser('nyc-sample', help='retrieve and export a bounded external NYC sample')
@@ -38,6 +40,22 @@ def main(argv=None):
     pilot.add_argument('--snapshot', required=True, type=Path)
     pilot.add_argument('--limit', type=int, default=100)
     args = parser.parse_args(argv)
+    if args.command == 'discover':
+        from discovery.corpus import export_corpus
+
+        try:
+            print(json.dumps(export_corpus(args.spec, args.out), sort_keys=True))
+        except (ValueError, UnicodeError, RecursionError) as exc:
+            print(f'invalid discovery input: {exc}', file=sys.stderr)
+            return 2
+        except OSError as exc:
+            print(f'discovery I/O error: {exc}', file=sys.stderr)
+            return 1
+        return 0
+
+    from discovery import nyc, private_inputs, screening, sector
+    from discovery.registry import import_employers, open_registry, read_employers
+
     try:
         if args.command == 'sector-pilot':
             start = perf_counter()
