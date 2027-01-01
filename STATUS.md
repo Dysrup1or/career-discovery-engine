@@ -38,3 +38,8 @@ The original local repository retains the detailed pre-audit build log. This sum
 
 - G3 complete locally: verified corpus/input versions, source-cited requirements and policy checks, explicit unknowns, scoped history and retained employer alternatives. See the [G3 contract and evidence](docs/E003-G3.md).
 - Full offline suite 104 passed, no skips; the demo and standalone verifier over three serialized synthetic runs passed. Historical neutral pass retained 328 unresolved records and preserved all 26 G0 pins. No live or independently qualified result. G4 is next after G3 review.
+
+## E003 G4 evidence and compensation audit
+
+- G4 complete locally. Traced all 19 historical pay discrepancies; 18 had labeled numeric base recovered and 2 supported the neutral historical comparison. Private inputs remain read-only and neither replay produced clearance or qualification. See the [G4 report](docs/E003-G4.md).
+- 109 offline tests passed, no skips; lifecycle demo and independent audit of both serialized 328-row results passed. Original G3 control and all 26 G0 pins preserved. Stopped before G5; independent labels and primary evidence are still needed.
