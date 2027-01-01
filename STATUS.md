@@ -18,3 +18,8 @@ The original local repository retains the detailed pre-audit build log. This sum
 - Fixed a Windows promotion access defect found by an independent browser launch: staging now inherits export-folder ACLs instead of publishing the Windows owner-only temporary ACL.
 
 - Final access check: the Windows user account extracted the ZIP into an isolated directory and Edge rendered the standalone page with all 328 cards. The 47-file sanitized tree also passed all 56 tests and the offline demo with no private files present.
+
+## E003 G0 baseline audit
+
+- G0 complete on the local feature branch: 56 original tests, 9 structural verifier tests, and offline lifecycle demo passed. Frozen E002 remains exploratory and unchanged; see the [G0 audit](docs/E003-G0.md) for verified defects and open hypotheses.
+- GitHub reported public visibility at G0; no publishing. G1 is next, after review of G0. No new live or experimental qualification results.
