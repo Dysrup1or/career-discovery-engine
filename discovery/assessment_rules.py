@@ -68,14 +68,15 @@ def _result(verdict, evidence=(), **fields):
 
 def assess_pay(components, rule):
     evidence = [row["evidence"] for row in components]
-    evidence.extend(row["scope_evidence"] for row in components if row.get("scope_evidence"))
+    evidence.extend(row[key] for row in components for key in ("scope_evidence", "label_evidence") if row.get(key))
     if rule["mode"] == "none":
         return _result("not_applicable", evidence, policy=rule)
     if rule["mode"] == "unknown":
         return _result("unknown", evidence, policy=rule)
     floor = rule["value"]
-    relevant = [pay for pay in components if pay["basis"] == floor["basis"]
-                or pay["status"] == "unresolved" and pay["basis"] == "unknown"]
+    relevant = [pay for pay in components if pay["status"] == "stated" and pay["basis"] == floor["basis"]
+                or pay["status"] == "unresolved" and pay.get("monetary")
+                and pay["basis"] in (floor["basis"], "unknown")]
     compatible = [pay for pay in relevant if pay["status"] == "stated"
                   and pay["period"] == floor["period"] and pay["currency"] == floor["currency"]]
     ranges = {(Decimal(pay["low"]), Decimal(pay["high"])) for pay in compatible}

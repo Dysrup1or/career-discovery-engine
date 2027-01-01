@@ -152,7 +152,7 @@ def requirements(source_blocks):
     return results
 
 
-LABEL = (r"guaranteed base (?:salary|pay)|base (?:salary|pay)(?: range)?|on[- ]target earnings(?: \(ote\))?|ote|"
+LABEL = (r"guaranteed base (?:salary|pay)|base (?:salary|pay|compensation)(?: range)?|on[- ]target earnings(?: \(ote\))?(?: range)?|ote(?: range)?|"
          r"total(?: cash)? compensation|total cash|commissions?|(?:performance |variable )?bonuses?|bonus|equity")
 LABEL_RE = re.compile(rf"\b(?:{LABEL})\b", re.I)
 MONEY_HINT = re.compile(r"[$€£]|\b(?:USD|CAD|GBP|EUR|AUD|NZD|JPY|CHF|INR)\s*\d", re.I)
@@ -195,37 +195,85 @@ def _money(number, scale):
     return Decimal(number.replace(",", "")) * (1000 if scale else 1)
 
 
+BASE_HEADING = re.compile(
+    r"(?:(?:the )?(?P<region>US)\s+)?(?:(?P<cadence>annual)\s+)?base (?:salary(?: pay)?|pay)(?: range)?"
+    r"(?: for this role is below)?[.:]?", re.I)
+NAKED_RANGE = re.compile(rf"{AMOUNT}{RANGE}{TAIL}", re.I)
+NARRATIVE = re.compile(
+    r"(?:(?:Base Salary Only|Base Salary \+ Performance-Based Bonus):\s*)?"
+    r"(?P<base>The (?:expected )?(?:annual )?base (?:salary|pay) range for this "
+    r"(?:(?:full-time )?position|role) is (?:anticipated to be )?.+)", re.I)
+SEPARATE = re.compile(r"(?<=[.!?])\s+(?=[A-Z])|;\s*|\s+plus\s+|"
+                      r",\s+with (?:an?\s+)?(?=(?:on[- ]target|OTE|eligibility for))", re.I)
+SCOPE = re.compile(r"^(?:for candidates (?:in|located)|for (?:this location|the .{1,40} region)|"
+                   r"for [a-z -]{2,40}-based roles|(?:regional|geographic|location[- ]specific) (?:pay |salary )?band|tier \d)", re.I)
+
+
+def _clause_amount(part):
+    match = next((match for pattern in PAY_PATTERNS if (match := pattern.fullmatch(part))), None)
+    if match:
+        return match.groupdict()
+    if narrative := NARRATIVE.fullmatch(part):
+        body = narrative["base"]
+        range_text = re.split(r"\s+based on\b|\s+\+\s+|,\s+with\b", body, maxsplit=1, flags=re.I)[0]
+        amount = re.search(r"\bis (?:anticipated to be )?(.+)$", range_text, re.I)
+        if amount and (match := NAKED_RANGE.fullmatch(amount[1])):
+            return match.groupdict() | {"label": "base salary", "cadence": "annual" if re.match(
+                r"The (?:expected )?annual base", body, re.I) else None}
+    # Keep the OTE cap as OTE rather than letting incidental "base" or "commission"
+    # in a parenthetical turn it into an unattributed monetary assertion.
+    if match := re.match(r"^(on[- ]target earnings(?: \(OTE\))?|OTE)\s*(?::|range of\b)", part, re.I):
+        return {"label": match[1]}
+    return None
+
+
+def _component(pay, field, part, heading, scope):
+    citation = cite(field, part)
+    basis = _basis(pay["label"])
+    if "low" not in pay:
+        return {"basis": basis, "status": "unresolved", "evidence": citation, "monetary": bool(MONEY_HINT.search(part))}
+    low = _money(pay["low"], pay["scale"] or pay["scale2"])
+    high = _money(pay["high"], pay["scale2"] or pay["scale"]) if pay["high"] else low
+    currencies = {_currency(pay[key]) for key in ("currency", "currency2", "currency3") if pay.get(key)} - {None}
+    periods = {PERIODS[normalized(pay[key])] for key in ("period", "cadence") if pay.get(key)}
+    known = scope is None and 0 <= low <= high and len(currencies) <= 1 and len(periods) <= 1
+    result = {"basis": basis, "status": "stated" if known else "unresolved",
+              "currency": next(iter(currencies)) if len(currencies) == 1 else None,
+              "period": next(iter(periods)) if len(periods) == 1 else None,
+              "low": format(low, "f"), "high": format(high, "f"), "evidence": citation,
+              "scope_evidence": scope, "monetary": True}
+    if heading:
+        result["label_evidence"] = heading
+    return result
+
+
 def compensation(source_blocks, fields):
-    result = []
-    band_context = None
-    qualifier = re.compile(r"^(?:for candidates (?:in|located)|for (?:this location|the .{1,40} region)|"
-                           r"(?:regional|geographic|location[- ]specific) (?:pay |salary )?band|tier \d)", re.I)
+    result, heading, band_context = [], None, None
     for field, section, line in source_blocks:
-        if qualifier.search(line):
+        if SCOPE.search(line):
             band_context = cite(field, line)
+        if match := BASE_HEADING.fullmatch(line):
+            heading = (field, line, match["cadence"], match["region"])
+            continue
+        if heading and heading[0] == field and (amount := NAKED_RANGE.fullmatch(line.strip(" ."))):
+            label = cite(field, heading[1])
+            result.append(_component(amount.groupdict() | {"label": "base salary", "cadence": heading[2]},
+                                     field, line.strip(" ."), label, (label if heading[3] else band_context)))
+            heading = None
+            continue
+        heading = None
         if not (section == "pay" or LABEL_RE.search(line) or re.search(r"\b(?:salary|compensation|wage|pay range)\b", line, re.I)):
             continue
-        for part in re.split(r"\s+plus\s+|;\s*", line, flags=re.I):
-            part = re.sub(r"^(?:compensation|pay)\s*:\s*", "", part, flags=re.I).strip(" .")
-            match = next((match for pat in PAY_PATTERNS if (match := pat.fullmatch(part))), None)
-            labels = sorted({_basis(label[0]) for label in LABEL_RE.finditer(part)})
-            if not match:
-                if MONEY_HINT.search(part) or labels:
+        for clause in SEPARATE.split(line):
+            part = re.sub(r"^(?:compensation|pay)\s*:\s*", "", clause, flags=re.I).strip(" .")
+            if pay := _clause_amount(part):
+                result.append(_component(pay, field, part, None, band_context))
+            else:
+                money = bool(MONEY_HINT.search(part))
+                labels = sorted({_basis(label[0]) for label in LABEL_RE.finditer(part)})
+                if money or labels:
                     result.append({"basis": labels[0] if len(labels) == 1 else "unknown", "status": "unresolved",
-                                   "evidence": cite(field, part)})
-                continue
-            pay = match.groupdict()
-            low = _money(pay["low"], pay["scale"] or pay["scale2"])
-            high = _money(pay["high"], pay["scale2"] or pay["scale"]) if pay["high"] else low
-            currencies = {_currency(pay[key]) for key in ("currency", "currency2", "currency3") if pay.get(key)} - {None}
-            periods = {PERIODS[normalized(pay[key])] for key in ("period", "cadence") if pay.get(key)}
-            currency = next(iter(currencies)) if len(currencies) == 1 else None
-            period = next(iter(periods)) if len(periods) == 1 else None
-            basis = _basis(pay["label"])
-            known = band_context is None and 0 <= low <= high and len(currencies) <= 1 and len(periods) <= 1
-            result.append({"basis": basis, "status": "stated" if known else "unresolved", "currency": currency,
-                           "period": period, "low": format(low, "f"), "high": format(high, "f"),
-                           "evidence": cite(field, part), "scope_evidence": band_context})
+                                   "evidence": cite(field, part), "monetary": money})
     if isinstance(fields.get("salaryRange"), dict) and fields["salaryRange"]:
         result.append({"basis": "unknown", "status": "provider_untyped", "evidence": cite("salaryRange", fields["salaryRange"])})
     jobicy = {key: fields[key] for key in ("salaryMin", "salaryMax", "salaryCurrency", "salaryPeriod")

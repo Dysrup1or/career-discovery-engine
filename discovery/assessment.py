@@ -9,7 +9,7 @@ from discovery.candidate import CORPUS_LIMIT, _decode, _read_bytes, _require, bu
 from discovery.corpus import _encoded, _sha, write_frozen_bytes
 from discovery.vacancy_evidence import blocks, cite, compensation, normalized, operational, requirements
 
-ASSESSMENT_VERSION = "offline-rules-v1"
+ASSESSMENT_VERSION = "offline-rules-v2"
 BUNDLE_LIMIT = 64 * 1024 * 1024
 
 

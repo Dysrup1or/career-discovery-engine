@@ -97,6 +97,11 @@ def check(corpus, runs, expect_different=False):
                 primary_employers.add(employer)
                 if state in {"suppressed", "ineligible", "unassessed"}:
                     raise ValueError(f"blocked record selected as primary: {profile}/{pid}")
+            if run.get("mode") == "offline_screening" and (
+                state == "qualified" or row.get("verification_refs")
+                or any(status == "verified" for status in (row.get("release_checks") or {}).values())
+            ):
+                raise ValueError("offline screening cannot attest independent release")
             if state == "qualified":
                 checks = row.get("release_checks")
                 if not isinstance(checks, dict) or any(checks.get(k) != "verified" for k in RELEASE_CHECKS):
